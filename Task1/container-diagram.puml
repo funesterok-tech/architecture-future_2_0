@@ -1,0 +1,105 @@
+@startuml Task1_Container_Diagram_Future2_0_Target
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_WITH_LEGEND()
+
+title Целевая архитектура «Будущее 2.0» (горизонт +1 год)\nC4 — уровень контейнеров
+
+Person(business_user, "Бизнес-пользователь", "Сотрудник головного офиса, клиники, финтеха или ИИ-направления")
+Person(clinic_operator, "Оператор клиники", "Работа с операционными медицинскими процессами")
+Person(regulator_view, "Аудит / комплаенс", "Контроль доступа к мед. и фин. данным")
+
+System_Ext(pharma_partner, "Партнёр (фарма)", "Будущая интеграция")
+System_Ext(equipment_partner, "Партнёр (оборудование)", "Будущая интеграция")
+
+System_Boundary(cloud, "Облачная платформа") {
+
+    System_Boundary(analytics_domain, "Домен аналитики и витрины данных") {
+        Container(portal, "Портал самообслуживания", "Web", "Витрина данных: отчёты, конструктор, срезы в рамках RBAC. Без медкарт и результатов исследований [S1, S6]")
+        Container(catalog, "Каталог и управление данными", "SaaS", "Метаданные, lineage, политики доступа, data contracts [S1, S6]")
+        Container(semantic, "Семантический слой", "SQL/MDX", "Единые бизнес-метрики и агрегаты для BI и портала [S1]")
+        Container(lakehouse, "Lakehouse / аналитическая платформа", "Spark/SQL", "Хранение и обработка сотен ТБ, ELT, витрины KPI [S1, S4]")
+        Container(bi, "BI-система", "Power BI", "Визуализация поверх семантического слоя [S1]")
+    }
+
+    System_Boundary(fintech_domain, "Домен финтех") {
+        Container(fintech_apps, "Финтех-сервисы", "Go, Java", "Кредиты, счета, платежи; доменная бизнес-логика вне DWH [S2, S3]")
+        ContainerDb(fintech_db, "Хранилище финтех-домена", "PostgreSQL", "Мастер-данные финансовых продуктов [S2]")
+    }
+
+    System_Boundary(ai_domain, "Домен ИИ") {
+        Container(ai_services, "ИИ-сервисы", "Python", "Диагностика и анализ медданных в операционном контуре [S5]")
+        ContainerDb(ai_store, "Хранилище моделей и фич", "Object Store", "Артефакты ML, не для аналитической витрины [S5]")
+    }
+
+    System_Boundary(clinical_domain, "Домен клиник") {
+        Container(clinic_ui, "Клиентский интерфейс клиник", "Web (замена PowerBuilder)", "Операционная работа персонала [S7]")
+        ContainerDb(clinical_ops, "Операционное хранилище клиник", "RDBMS", "Медкарты, истории болезни, исследования — вне витрины [S5, S6, S7]")
+    }
+
+    System_Boundary(integration_domain, "Домен интеграции") {
+        Container(api_gw, "API Gateway", "Kong/NGINX", "Синхронные контракты между доменами [S2, S3, S4]")
+        Container(event_bus, "Шина событий", "Kafka", "Асинхронный обмен доменными событиями [S2, S3, S4]")
+        Container(legacy_esb, "Legacy ESB", "Apache Camel", "Временный мост к легаси [S4]")
+    }
+
+    System_Boundary(legacy_domain, "Легаси (временно)") {
+        ContainerDb(legacy_dwh, "Legacy DWH", "SQL Server 2008", "Постепенная декомиссия; read-only реплики для миграции [S4]")
+        Container(legacy_pb, "PowerBuilder UI", "Desktop", "Временно до миграции клиник [S7]")
+    }
+
+    Container(iam, "IAM / безопасность", "OIDC, RBAC, ABAC", "Единая аутентификация, разграничение мед/фин данных [S6]")
+}
+
+Rel(business_user, portal, "Запрашивает отчёты и строит дашборды", "HTTPS [S1]")
+Rel(business_user, bi, "Просматривает дашборды", "HTTPS [S1]")
+Rel(clinic_operator, clinic_ui, "Ведёт операционные процессы", "HTTPS [S7]")
+Rel(clinic_operator, legacy_pb, "Временный доступ", "RPC [S7]")
+
+Rel(portal, semantic, "Читает метрики", "SQL/API [S1]")
+Rel(portal, catalog, "Ищет наборы данных", "REST [S1]")
+Rel(bi, semantic, "Визуализирует", "XMLA/DAX [S1]")
+Rel(semantic, lakehouse, "Агрегирует", "SQL [S1]")
+Rel(catalog, lakehouse, "Регистрирует наборы", "API [S1]")
+
+Rel(fintech_apps, fintech_db, "Читает/пишет", "SQL [S2]")
+Rel(fintech_apps, event_bus, "Публикует доменные события", "Avro/JSON [S2, S3]")
+Rel(fintech_apps, api_gw, "REST API продуктов", "HTTPS [S2]")
+
+Rel(ai_services, clinical_ops, "Читает медданные для inference", "API, защищённый канал [S5]")
+Rel(ai_services, ai_store, "Хранит модели", "S3 API [S5]")
+Rel(ai_services, event_bus, "Публикует результаты без PHI в витрину", "События-агрегаты [S5, S6]")
+
+Rel(clinic_ui, clinical_ops, "CRUD операционных данных", "SQL/API [S7]")
+Rel(clinical_ops, event_bus, "CDC / доменные события (без сырого PHI в аналитику)", "Kafka [S6, S7]")
+
+Rel(event_bus, lakehouse, "Ingest агрегатов и KPI", "Streaming ELT [S1, S4]")
+Rel(api_gw, fintech_apps, "Маршрутизация", "HTTPS [S2]")
+Rel(api_gw, portal, "Внешние API витрины", "HTTPS [S3]")
+
+Rel(pharma_partner, api_gw, "Подключает data products", "HTTPS [S4]")
+Rel(equipment_partner, api_gw, "Подключает каталоги и KPI", "HTTPS [S4]")
+
+Rel(legacy_esb, legacy_dwh, "Синхронизация легаси", "JDBC [S4]")
+Rel(legacy_dwh, lakehouse, "Репликация / batch для миграции", "ETL [S4]")
+Rel(legacy_pb, legacy_dwh, "Прямой доступ", "ODBC [S7]")
+
+Rel(portal, iam, "Проверка прав", "OIDC [S6]")
+Rel(ai_services, iam, "Проверка прав на медданные", "OIDC [S6]")
+Rel(fintech_apps, iam, "Проверка прав", "OIDC [S6]")
+Rel(regulator_view, catalog, "Аудит lineage и политик", "HTTPS [S6]")
+
+SHOW_LEGEND()
+
+legend right
+  |= Сценарий |= Описание |
+  | <color:#2E86AB><b>S1</b></color> | Быстрая подготовка отчётности и самообслуживание |
+  | <color:#2E86AB><b>S2</b></color> | Независимое развитие финтех-направления |
+  | <color:#2E86AB><b>S3</b></color> | Масштабирование под новые бизнесы (партнёры) |
+  | <color:#2E86AB><b>S4</b></color> | Интеграция без бизнес-логики в DWH |
+  | <color:#2E86AB><b>S5</b></color> | ИИ для анализа медицинских данных (операционный контур) |
+  | <color:#2E86AB><b>S6</b></color> | Соблюдение границ PHI и регуляторных требований |
+  | <color:#2E86AB><b>S7</b></color> | Операционная работа клиник |
+endlegend
+
+@enduml

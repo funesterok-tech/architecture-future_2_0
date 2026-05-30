@@ -1,0 +1,32 @@
+@startgantt roadmap
+' Роадмап трансформации «Будущее 2.0» — 12 месяцев
+Project starts 2026-01-01
+saturday are closed
+sunday are closed
+
+-- Промежуточная цель --
+[M1 Архитектура согласована] happens at 2026-02-15
+
+-- Фазы --
+[Фаза 0: Согласование доменов] lasts 8 weeks and is colored in #E3F2FD
+[Фаза 1: Foundation] lasts 12 weeks and is colored in #C8E6C9
+[Фаза 2: Analytics Core] lasts 14 weeks and is colored in #BBDEFB
+[Фаза 3: Доменная автономия] lasts 18 weeks and is colored in #FFF9C4
+[Фаза 4: Портал GA] lasts 14 weeks and is colored in #E1BEE7
+[Фаза 5: Декомиссия легаси] lasts 12 weeks and is colored in #FFCDD2
+
+-- Вехи --
+[M2 Foundation prod] happens at 2026-04-30
+[M3 Pilot аналитики] happens at 2026-07-15
+[M4 Домены на событиях] happens at 2026-09-30
+[M5 Портал GA] happens at 2026-11-15
+[M6 Стабилизация] happens at 2026-12-31
+
+-- Зависимости --
+[Фаза 1: Foundation] starts after [Фаза 0: Согласование доменов]'s end
+[Фаза 2: Analytics Core] starts after [Фаза 1: Foundation]'s end
+[Фаза 3: Доменная автономия] starts after [Фаза 1: Foundation]'s end
+[Фаза 4: Портал GA] starts after [Фаза 2: Analytics Core]'s end
+[Фаза 5: Декомиссия легаси] starts after [Фаза 3: Доменная автономия]'s end
+
+@endgantt

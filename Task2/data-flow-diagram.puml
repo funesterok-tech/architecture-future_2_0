@@ -1,0 +1,132 @@
+@startuml data-flow-diagram
+' DFD Level 1 — потоки данных между доменами «Будущее 2.0»
+skinparam backgroundColor #FEFEFE
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam ArrowColor #444444
+skinparam ArrowThickness 1.5
+
+skinparam rectangle<<External>> {
+  BackgroundColor #E8F4F8
+  BorderColor #2E86AB
+  BorderThickness 2
+}
+skinparam rectangle<<Process>> {
+  BackgroundColor #FFF8E7
+  BorderColor #E9A319
+  BorderThickness 2
+  RoundCorner 20
+}
+skinparam database<<Store>> {
+  BackgroundColor #F0F0F0
+  BorderColor #666666
+  BorderThickness 2
+}
+skinparam rectangle<<Integration>> {
+  BackgroundColor #EDE7F6
+  BorderColor #5E35B1
+  BorderThickness 2
+  RoundCorner 15
+}
+skinparam rectangle<<Legacy>> {
+  BackgroundColor #FFEBEE
+  BorderColor #C62828
+  BorderThickness 2
+  RoundCorner 15
+}
+
+title Data Flow Diagram (Level 1)\n«Будущее 2.0» — потоки данных между доменами
+
+' === Внешние сущности ===
+rectangle "Бизнес-\nпользователь" as ext_user <<External>>
+rectangle "Оператор\nклиники" as ext_clinic <<External>>
+rectangle "Аудит /\nкомплаенс" as ext_audit <<External>>
+rectangle "Партнёр\n(фарма)" as ext_pharma <<External>>
+rectangle "Партнёр\n(оборудование)" as ext_equip <<External>>
+
+' === Домен клиник ===
+together {
+  rectangle "P1\nДомен клиник\n(Clinical)" as p_clinical <<Process>>
+  database "D1\nОперационное\nхранилище\n(PHI)" as d_clinical <<Store>>
+}
+
+' === Домен ИИ ===
+together {
+  rectangle "P2\nДомен ИИ\n(AI)" as p_ai <<Process>>
+  database "D2\nХранилище\nмоделей и фич" as d_ai <<Store>>
+}
+
+' === Домен финтех ===
+together {
+  rectangle "P3\nДомен финтех\n(Fintech)" as p_fintech <<Process>>
+  database "D3\nХранилище\nфинтех-домена" as d_fintech <<Store>>
+}
+
+' === Домен интеграции ===
+rectangle "P4\nДомен интеграции\n(API GW + Event Bus)" as p_integration <<Integration>>
+
+' === Домен аналитики ===
+together {
+  rectangle "P5\nДомен аналитики\nи витрины данных" as p_analytics <<Process>>
+  database "D4\nLakehouse /\nвитрины KPI\n(без PHI)" as d_analytics <<Store>>
+  database "D5\nКаталог данных\n(lineage, политики)" as d_catalog <<Store>>
+}
+
+' === Легаси ===
+together {
+  rectangle "P6\nЛегаси\n(временно)" as p_legacy <<Legacy>>
+  database "D6\nLegacy DWH\n(SQL Server 2008)" as d_legacy <<Store>>
+}
+
+' === IAM (сквозной) ===
+rectangle "P7\nIAM / RBAC\n(сквозной контроль)" as p_iam <<Integration>>
+
+' --- Потоки от внешних сущностей ---
+ext_clinic -down-> p_clinical : F1 Медкарты,\nприёмы, исследования\n[S7]
+ext_user -down-> p_analytics : F7 Запрос отчётов,\nконструктор дашбордов\n[S1]
+ext_audit -down-> d_catalog : F10 Аудит lineage\nи политик доступа\n[S6]
+ext_pharma -down-> p_integration : F8 Data products,\nкаталоги препаратов\n[S3, S4]
+ext_equip -down-> p_integration : F8 Каталоги\nоборудования, KPI\n[S3, S4]
+
+' --- Внутри доменов ---
+p_clinical -down-> d_clinical : CRUD\n[S7]
+p_ai -down-> d_ai : Модели,\nартефакты ML\n[S5]
+p_fintech -down-> d_fintech : Счета, кредиты,\nтранзакции\n[S2]
+p_analytics -down-> d_analytics : ELT, витрины\n[S1]
+p_analytics -right-> d_catalog : Метаданные\n[S1, S6]
+p_legacy -down-> d_legacy : Read-only\nмиграция\n[S4]
+
+' --- Междоменные потоки ---
+d_clinical -right-> p_ai : F2 Медданные\nдля inference\n(API, IAM)\n[S5, S6]
+p_clinical -down-> p_integration : F3 CDC / доменные\nсобытия (без\nсырого PHI)\n[S6, S7]
+p_fintech -left-> p_integration : F4 События:\nCreditIssued,\nPayment...\n[S2, S4]
+p_ai -down-> p_integration : F6 Агрегаты\ninference\n(без PHI)\n[S5, S6]
+p_integration -up-> p_analytics : F5 KPI, агрегаты,\nфин. метрики\n[S1, S2, S4]
+p_integration -up-> p_fintech : REST API\nпродуктов\n[S2]
+p_integration -up-> p_analytics : Data products\nпартнёров\n[S3]
+d_legacy -left-> d_analytics : F9 Batch-\nрепликация\n(миграция)\n[S4]
+
+' --- IAM ---
+p_iam .up.> p_clinical : права\n[S6]
+p_iam .up.> p_ai : права на\nмедданные\n[S6]
+p_iam .up.> p_fintech : права\n[S6]
+p_iam .up.> p_analytics : RBAC\n[S1, S6]
+
+legend right
+  |= Обозначение |= Значение |
+  | <color:#E8F4F8>▭</color> | Внешняя сущность |
+  | <color:#FFF8E7>▭</color> | Процесс / домен (P) |
+  | <color:#F0F0F0>▭</color> | Хранилище данных (D) |
+  | <color:#EDE7F6>▭</color> | Интеграция / IAM |
+  | <color:#FFEBEE>▭</color> | Легаси (временно) |
+  |= Сценарий |= Описание |
+  | <b>S1</b> | Быстрая отчётность и самообслуживание |
+  | <b>S2</b> | Независимое развитие финтеха |
+  | <b>S3</b> | Подключение новых бизнесов (партнёры) |
+  | <b>S4</b> | Интеграция без логики в DWH |
+  | <b>S5</b> | ИИ для медицинских данных |
+  | <b>S6</b> | Границы PHI и регуляторика |
+  | <b>S7</b> | Операционная работа клиник |
+endlegend
+
+@enduml
