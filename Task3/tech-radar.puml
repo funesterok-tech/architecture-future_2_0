@@ -1,0 +1,63 @@
+@startuml tech-radar
+' Технологический радар «Будущее 2.0»
+skinparam backgroundColor #FEFEFE
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam rectangleBorderColor #666666
+skinparam packageBorderColor #333333
+
+title Технологический радар «Будущее 2.0»\nAs-is → To-be (+1 год)
+
+package "Platforms & Infrastructure" #E8F5E9 {
+  rectangle "Облако [S1-S4]" as t_cloud #C8E6C9
+  rectangle "Kafka [S2,S4,S5,S6]" as t_kafka #C8E6C9
+  rectangle "API Gateway [S2-S4]" as t_apigw #C8E6C9
+  rectangle "IAM OIDC/RBAC [S1,S6]" as t_iam #C8E6C9
+  rectangle "PostgreSQL [S2,S6]" as t_pg #C8E6C9
+  rectangle "Clinical RDBMS [S5-S7]" as t_clin #FFF9C4
+  rectangle "SQL Server 2008 [S4,S7]" as t_sql #FFCDD2
+  rectangle "Apache Camel ESB [S4]" as t_camel #FFCDD2
+  rectangle "On-prem [—]" as t_onprem #FFCDD2
+}
+
+package "Data & Analytics" #E3F2FD {
+  rectangle "Lakehouse [S1,S4]" as t_lake #C8E6C9
+  rectangle "Портал [S1]" as t_portal #C8E6C9
+  rectangle "Семантический слой [S1]" as t_sem #C8E6C9
+  rectangle "Каталог данных [S1,S6]" as t_cat #C8E6C9
+  rectangle "Power BI [S1]" as t_pbi #FFF9C4
+  rectangle "DWH ETL [—]" as t_etl #FFCDD2
+}
+
+package "Languages & Frameworks" #FFF3E0 {
+  rectangle "Python ИИ [S5]" as t_py #C8E6C9
+  rectangle "Go/Java Fintech [S2]" as t_go #C8E6C9
+  rectangle "Web UI клиник [S7]" as t_web #FFF9C4
+  rectangle "PowerBuilder [S7]" as t_pb #FFCDD2
+}
+
+package "Methods & Practices" #F3E5F5 {
+  rectangle "DDD [S2-S4,S7]" as t_ddd #C8E6C9
+  rectangle "Data Contracts [S3,S4,S6]" as t_dc #C8E6C9
+  rectangle "Event-Driven [S2,S4,S5]" as t_eda #C8E6C9
+  rectangle "Data Mesh [S3,S4,S6]" as t_dm #FFF9C4
+  rectangle "DevOps/IaC [S1-S4]" as t_iac #FFF9C4
+  rectangle "Централизация DWH [—]" as t_dwhm #FFCDD2
+}
+
+legend right
+  |= Цвет |= Кольцо |
+  | <color:#C8E6C9>■</color> | Adopt |
+  | <color:#FFF9C4>■</color> | Trial |
+  | <color:#FFCDD2>■</color> | Retire / Hold |
+  |= ID |= Сценарий |
+  | S1 | Отчётность |
+  | S2 | Финтех |
+  | S3 | Партнёры |
+  | S4 | Без логики в DWH |
+  | S5 | ИИ |
+  | S6 | Compliance |
+  | S7 | Клиники |
+endlegend
+
+@enduml

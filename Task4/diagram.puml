@@ -1,0 +1,92 @@
+@startuml diagram
+' Диаграмма автоматизации развёртывания — «Будущее 2.0» (Task 4)
+skinparam backgroundColor #FEFEFE
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam componentStyle rectangle
+
+title Диаграмма автоматизации развёртывания\n«Будущее 2.0» — Фаза 1 Foundation (Yandex Cloud IaaS)
+
+legend right
+  |= Цвет |= Управление |
+  | <color:#C8E6C9>■</color> | **Terraform** (IaC) |
+  | <color:#FFE0B2>■</color> | **Вручную** (post-provision) |
+  | <color:#E3F2FD>■</color> | Внешние / on-prem |
+endlegend
+
+actor "Бизнес-пользователь\n[S1]" as user
+cloud "Internet" as inet
+
+package "Yandex Cloud — Landing Zone\n(Terraform: yandex_vpc_*)" #C8E6C9 {
+  together {
+    component "VPC Network\n10.10.0.0/16" as vpc #C8E6C9
+    component "NAT Gateway\n(shared_egress)" as nat #C8E6C9
+    component "Route Table\n0.0.0.0/0 → NAT" as rt #C8E6C9
+  }
+
+  package "Public Subnet 10.10.1.0/24\n(Terraform)" #C8E6C9 {
+    component "Security Group\n:443, :80" as sg_pub #C8E6C9
+    component "VM: API Gateway\n2 vCPU / 4 GB\nBoot Disk 20 GB" as vm_apigw #C8E6C9
+    note right of vm_apigw
+      **Manual после apply:**
+      NGINX / Kong
+      TLS-сертификат
+      маршруты API
+    end note
+  }
+
+  package "Private Subnet 10.10.2.0/24\n(Terraform + NAT)" #C8E6C9 {
+    component "Security Group\ninternal VPC" as sg_priv #C8E6C9
+    component "VM: Kafka\n4 vCPU / 16 GB\nBoot 30 GB + Data 100 GB" as vm_kafka #C8E6C9
+    component "VM: Lakehouse\n8 vCPU / 32 GB\nBoot 30 GB + Data 200 GB" as vm_lake #C8E6C9
+    component "VM: PostgreSQL Fintech\n2 vCPU / 8 GB\nBoot 30 GB + Data 50 GB" as vm_pg #C8E6C9
+    note bottom of vm_kafka
+      **Manual:** установка Kafka,
+      топики, schema registry
+    end note
+    note bottom of vm_lake
+      **Manual:** Spark/SQL engine,
+      ELT jobs, ingest из Kafka
+    end note
+    note bottom of vm_pg
+      **Manual:** PostgreSQL,
+      миграции схемы финтеха
+    end note
+  }
+
+  component "Object Storage Bucket\nML artifacts (ИИ)" as s3 #C8E6C9
+}
+
+package "Manual / SaaS (не Terraform)" #FFE0B2 {
+  component "IAM OIDC / RBAC\n[S6]" as iam #FFE0B2
+  component "Каталог данных\nlineage, policies [S1,S6]" as catalog #FFE0B2
+  component "DNS + SSL CA" as dns #FFE0B2
+  component "CI/CD Pipeline\nGitHub Actions" as cicd #FFE0B2
+}
+
+package "On-prem Legacy" #E3F2FD {
+  component "Legacy DWH\nSQL Server 2008" as dwh #E3F2FD
+  component "Apache Camel ESB" as esb #E3F2FD
+}
+
+inet --> vm_apigw : HTTPS
+user --> vm_apigw : Портал / API [S1]
+vm_apigw --> vm_kafka : REST / events
+vm_apigw --> vm_lake : analytics API
+vm_kafka --> vm_lake : streaming KPI [S1,S4]
+vm_kafka --> vm_pg : — 
+vm_lake --> s3 : ML models read [S5]
+
+vm_kafka ..> nat : egress updates
+vm_lake ..> nat
+vm_pg ..> nat
+
+iam ..> vm_apigw : OIDC [manual config]
+iam ..> vm_lake : RBAC
+catalog ..> vm_lake : metadata [manual]
+cicd ..> vm_apigw : deploy apps
+
+dwh ..> vm_lake : batch migration [S4]\nVPN / manual ETL
+esb ..> dwh : legacy bridge
+
+@enduml
